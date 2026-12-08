@@ -4,8 +4,10 @@
   "description": "Convert CSV to JSON and JSON to CSV.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": ["dist"],
   "scripts": {
     "test": "nyc mocha",
+    "test:e2e": "npm run build && node --test test/package-e2e.cjs",
     "build": "tsc -p tsconfig.json",
     "precommit": "npm run test && npm run build && git add dist",
     "preversion": "npm run precommit"
@@ -29,7 +31,7 @@
   "homepage": "https://github.com/blizarazu/csv-tools#readme",
   "devDependencies": {
     "@types/mocha": "10.0.10",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "chai": "6.3.0",
     "mocha": "12.0.3",
     "nyc": "18.0.0",

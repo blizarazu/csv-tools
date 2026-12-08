@@ -148,7 +148,8 @@ Convert `csvData` to JSON.
 
 `delimiter` refers to the character used to separate CSV columns. Comma (,) by default.
 Header names and values are trimmed by default. Use the preservation options to retain their leading and trailing spaces.
-Set `strict` to `true` to validate RFC 4180 input. Invalid input throws `csv.CsvParseError`, which has `line` and `column` properties; strict mode preserves whitespace.
+An initial UTF-8 BOM is ignored. The default mode skips blank records. Set `strict` to `true` to validate RFC 4180 input and preserve whitespace. RFC 4180 violations throw `csv.CsvParseError` with `line` and `column` properties.
+Conflicting scalar and nested values in the same row, such as values for both `a` and `a.b`, throw an error.
 ```
 var csv = require('csv-tools');
 
@@ -166,7 +167,7 @@ var strictJson = csv.toJSON('first,last\r\n"Ada","Lovelace"', { strict: true });
 - `delimiter` [&lt;string&gt;] __Default:__ `,`
 - Returns: [&lt;string&gt;] A string in CSV format
 
-Convert `jsonArray` to CSV.
+Convert a non-empty array of row objects to CSV. An invalid row throws a `TypeError` with its zero-based index.
 
 `delimiter` refers to the character used to separate CSV columns. Comma (,) by default. Output records use `CRLF` (`\r\n`) line endings.
 ```

@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js (compatible with the project's TypeScript/CommonJS setup)
+- Node.js 22, 24, or 26 (versions tested in CI)
 - npm
 
 ## Setup
@@ -18,13 +18,14 @@ npm install
 | Script | Command | Purpose |
 |--------|---------|---------|
 | Test | `npm test` | Run Mocha tests with nyc coverage (`nyc mocha`) |
+| End-to-end test | `npm run test:e2e` | Build and install the npm tarball in a temporary project and exercise its public API and the file-reading example |
 | Build | `npm run build` | Compile `lib/` → `dist/` via `tsc` |
 | Precommit | `npm run precommit` | Test, build, and `git add dist` |
 | Preversion | `npm run preversion` | Same as precommit before version bumps |
 
 Config files of note:
 
-- `tsconfig.json` — strict TypeScript, ES5 + CommonJS, `lib/**/*` only
+- `tsconfig.json` — strict TypeScript with an ES2015 target, `node16` module mode, and CommonJS output from `lib/**/*`
 - `.mocharc.yml` — Mocha configuration
 - `.nycrc.yml` — coverage configuration
 
@@ -45,8 +46,8 @@ The `examples/` directory contains sample scripts and a sample CSV. They illustr
 GitHub Actions runs on pushes and pull requests to `master`:
 
 - Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
-- Steps: `npm ci` → `npm test` → `npm run build`
-- Node versions: 22 and 24
+- Steps: `npm ci` → `npm test` → `npm run test:e2e` (includes the build)
+- Node versions: 22, 24, and 26
 
 ## Releasing to npm
 

@@ -21,7 +21,7 @@ Converts a CSV string into an array of objects.
 | `options.preserveValueSpaces` | `boolean` | `false` | Preserve leading and trailing spaces in field values instead of trimming them. |
 | `options.strict` | `boolean` | `false` | Reject input that does not conform to the RFC 4180 ABNF grammar. |
 
-**Returns:** `any[]` — one object per non-empty data row.
+**Returns:** `any[]` — one object per parsed data record.
 
 **Throws:**
 
@@ -29,10 +29,12 @@ Converts a CSV string into an array of objects.
 - `Error("Empty CSV")` if `csvData` is falsy.
 - `Error("File must have at least 2 rows. 1st row contains headers.")` if there is not at least one header row and one data row.
 - `Error("Maximum nesting depth exceeded")` if a dotted header is deeper than 100 levels.
+- `Error` identifying the conflicting path if a row supplies both a scalar and a nested value on the same path.
 
 **Notes:**
 
-- Header names and field values are trimmed by default, which avoids accidental whitespace in JSON property names and values. Set either preservation option to `true` when exact CSV whitespace is needed. Strict mode always preserves whitespace.
+- An initial UTF-8 BOM is ignored in both modes. Lenient mode skips blank records with LF, CRLF, and CR separators.
+- Header names and field values are trimmed by default. Use the preservation options to retain surrounding whitespace. Strict mode always preserves whitespace. Preserved whitespace-only cells remain strings.
 - Path segments `__proto__`, `prototype`, and `constructor` are ignored (prototype-pollution guard).
 - See [architecture.md](architecture.md) for tokenization and type coercion rules.
 
@@ -66,7 +68,8 @@ Converts an array of objects into a CSV string.
 
 **Throws:**
 
-- `Error("The array must contain at least one JSON object")` if the array is missing or empty.
+- `Error("The array must contain at least one JSON object")` if the input is anything other than a non-empty array.
+- `TypeError` with the zero-based row index for a null, primitive, or array row.
 - `Error("Circular reference detected")` if an object graph contains a cycle.
 - `Error("Maximum nesting depth exceeded")` if nesting is deeper than 100 levels.
 
@@ -84,11 +87,9 @@ csv.fromJSON([
 // → "age","name.first","name.last"\n21,"Ada","Lovelace"
 ```
 
-## Not in current API
+## Reading CSV from a file
 
-### `fileToJSON`
-
-Documented in the root README historically, but **not exported** from current TypeScript sources. Equivalent pattern:
+Read the file as UTF-8 and pass its contents to `toJSON`.
 
 ```js
 const fs = require('fs');

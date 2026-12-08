@@ -15,27 +15,25 @@ dist/           # tsc output (CommonJS + .d.ts)
 - `toJSON` from `./toJSON` (`csvToJson`)
 - `fromJSON` from `./fromJSON` (`jsonArrayToCsv`)
 
-Build target is ES5 CommonJS (`tsconfig.json`), with declarations written to `dist/`.
+The build targets ES2015. The TypeScript `node16` module setting emits CommonJS for this package, and JavaScript and declaration files go to `dist/`.
 
 ## CSV → JSON (`toJSON`)
 
-1. Reject empty input.
-2. Split on newlines; require at least a header row and one data row.
-3. Tokenize the header row and each data row with a linear, delimiter-literal parser that understands quoted fields and escaped quotes (`""`) — the delimiter is never interpolated into a `RegExp`. In `strict` mode it enforces CRLF record separators, field counts, closing quotes, and RFC 4180 character rules for both unquoted and quoted fields.
+1. Strip an initial UTF-8 BOM and reject empty input.
+2. Tokenize records in a single pass using literal delimiters. The parser handles quoted fields and escaped quotes (`""`). Lenient mode skips blank records with LF, CRLF, and CR separators. Strict mode enforces CRLF record separators, field counts, closing quotes, and RFC 4180 character rules.
+3. Require at least one header record and one data record.
 4. Trim tokens by default before compiling header paths; this maintains ergonomic JSON property names. `preserveHeaderSpaces` and `preserveValueSpaces` independently retain the original surrounding whitespace when required. Strict mode preserves whitespace. Compile header paths once into segment arrays (reject dangerous keys and excessive depth up front).
-5. For each data row, assign values along the precompiled paths iteratively (no per-cell `split`/`join`).
+5. For each data row, assign values along the precompiled paths iteratively. Reject the row if it assigns scalar and nested values to the same path.
 6. Coerce cell values:
-   - quoted cells → `string` (preserves `"404"`, `"true"`, etc.)
+   - quoted cells and preserved whitespace-only cells → `string`
    - unquoted numeric strings → `number`
    - unquoted `true` / `false` → `boolean`
    - otherwise → string
-7. Stop at the first empty line (row length ≤ 0).
-
 Empty cells do not set a property on the object for that header.
 
 ## JSON → CSV (`fromJSON`)
 
-1. Reject missing/empty arrays.
+1. Require a non-empty array of row objects. Report null, primitive, or array rows with their zero-based index.
 2. Walk each object depth-first using own keys only (`Object.keys`). Leaf values contribute a dotted header path (`name.first`) and a per-row value map.
 3. Skip dangerous keys (`__proto__`, `prototype`, `constructor`); reject circular references and nesting deeper than 100 levels.
 4. Collect the union of headers across all objects (order follows first appearance).

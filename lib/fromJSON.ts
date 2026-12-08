@@ -3,13 +3,16 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 const FORMULA_PREFIX = /^[=+\-@]/;
 
 export function jsonArrayToCsv(jsonArray: any[], delimiter: string = ','): string {
-  if (!jsonArray || jsonArray.length <= 0)
+  if (!Array.isArray(jsonArray) || jsonArray.length === 0)
     throw new Error("The array must contain at least one JSON object");
 
   const data: any[] = [];
   const headers: string[] = [];
   for (let i = 0; i < jsonArray.length; i++) {
     const jsonObject = jsonArray[i];
+    if (jsonObject === null || typeof jsonObject !== 'object' || Array.isArray(jsonObject)) {
+      throw new TypeError(`Row at index ${i} must be an object`);
+    }
     data[i] = Object.create(null);
     const keys = Object.keys(jsonObject);
     for (let k = 0; k < keys.length; k++) {

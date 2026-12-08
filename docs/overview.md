@@ -14,7 +14,8 @@
 
 - It does not stream large files; input is held as a full string or in-memory array.
 - It does not validate schema consistency beyond collecting headers from objects present in the array.
-- `fileToJSON` appears in the root README but is **not** part of the current TypeScript API. Use `fs.readFile` (or similar) and then `toJSON` if you need file input.
+
+For file input, read the file as UTF-8 and pass its contents to `toJSON`. See [the file example](api.md#reading-csv-from-a-file).
 
 ## Install
 
