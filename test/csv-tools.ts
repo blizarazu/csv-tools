@@ -250,6 +250,42 @@ describe("CSV Tools", function () {
   });
 
   describe("RFC 4180 CSV format", function () {
+    for (const [name, separator] of [['LF', '\n'], ['CRLF', '\r\n'], ['CR', '\r']]) {
+      it(`skips blank records with ${name} separators in lenient mode`, function () {
+        const input = ['a,b', '', '1,2', '', '3,4', ''].join(separator);
+        expect(csv.toJSON(input)).to.deep.equal([{ a: 1, b: 2 }, { a: 3, b: 4 }]);
+      });
+    }
+
+    it("keeps quoted empty, whitespace-only, and delimiter-only records in lenient mode", function () {
+      const input = 'a,b\r\n""\r\n \r\n,\r\n1,2';
+      expect(csv.toJSON(input, { preserveValueSpaces: true }))
+        .to.deep.equal([{}, { a: ' ' }, {}, { a: 1, b: 2 }]);
+    });
+
+    it("preserves whitespace-only fields and still converts padded numbers", function () {
+      const input = 'spaces,number,zero\r\n  , 42 ,0';
+      const expected = [{ spaces: '  ', number: 42, zero: 0 }];
+
+      expect(csv.toJSON(input, { strict: true })).to.deep.equal(expected);
+      expect(csv.toJSON(input, { preserveValueSpaces: true })).to.deep.equal(expected);
+      expect(csv.toJSON(input)).to.deep.equal([{ number: 42, zero: 0 }]);
+    });
+
+    it("ignores an initial BOM before parsing a header", function () {
+      const input = '\uFEFF"first name",age\r\nAda,36';
+      const expected = [{ 'first name': 'Ada', age: 36 }];
+
+      expect(csv.toJSON(input)).to.deep.equal(expected);
+      expect(csv.toJSON(input, { preserveHeaderSpaces: true })).to.deep.equal(expected);
+      expect(csv.toJSON(input, { strict: true })).to.deep.equal(expected);
+    });
+
+    it("preserves a BOM inside a quoted field when preserving value spaces", function () {
+      expect(csv.toJSON('a\r\n"\uFEFFvalue"', { preserveValueSpaces: true }))
+        .to.deep.equal([{ a: '\uFEFFvalue' }]);
+    });
+
     it("parses CRLF-delimited records with or without a final CRLF", function () {
       const withoutFinalBreak = 'name,age\r\nAda,36\r\nGrace,85';
       const withFinalBreak = withoutFinalBreak + '\r\n';
@@ -307,6 +343,21 @@ describe("CSV Tools", function () {
   });
 
   describe("Throw an error when the CSV is wrong", function () {
+    it("rejects scalar and nested values at the same path in either header order", function () {
+      for (const [input, path] of [
+        ['a,a.b\n1,2', 'a'],
+        ['a.b,a\n2,1', 'a'],
+        ['a,a.b\n0,2', 'a'],
+        ['a.b,a.b.c\nfalse,2', 'a.b'],
+      ]) {
+        expect(() => csv.toJSON(input)).to.throw(`Conflicting CSV header paths at "${path}"`);
+      }
+    });
+
+    it("allows scalar and nested headers with values in different rows", function () {
+      expect(csv.toJSON('a,a.b,a.c\n1,,\n,2,3')).to.deep.equal([{ a: 1 }, { a: { b: 2, c: 3 } }]);
+    });
+
     it('should throw "File must have at least 2 rows. 1st row contains headers." error when it only has one row', function (done) {
       expect(() => { csv.toJSON('a,b,c'); }).to.throw('File must have at least 2 rows. 1st row contains headers.');
       done();
@@ -382,6 +433,18 @@ describe("CSV Tools", function () {
   });
 
   describe("Throw an error when the JSON is wrong", function () {
+    it("rejects a non-array input", function () {
+      expect(() => csv.fromJSON('texto' as any))
+        .to.throw('The array must contain at least one JSON object');
+    });
+
+    it("identifies the index of a row that is not an object", function () {
+      for (const row of [null, undefined, 'text', 1, false, []]) {
+        expect(() => csv.fromJSON([{ value: 1 }, row]))
+          .to.throw(TypeError, 'Row at index 1 must be an object');
+      }
+    });
+
     it('should throw "The array must contain at least one JSON object" error', function (done) {
       expect(() => { csv.fromJSON([]); }).to.throw('The array must contain at least one JSON object');
       done();
@@ -389,6 +452,13 @@ describe("CSV Tools", function () {
   });
 
   describe("Security: prototype pollution", function () {
+    it("omits reserved keys at the root and inside objects when serializing", function () {
+      const reserved = { ['__proto__']: 'ignored', prototype: 'ignored', constructor: 'ignored' };
+      const result = csv.fromJSON([{ ...reserved, value: 1, nested: { ...reserved, value: 2 } }]);
+
+      expect(result).to.equal('"value","nested.value"\r\n1,2');
+    });
+
     afterEach(function () {
       delete (Object.prototype as any).polluted;
       delete (Object.prototype as any).hacked;

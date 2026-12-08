@@ -54,9 +54,9 @@ Read these when you need context beyond this file:
 - After behavior changes, run `npm test` and `npm run build`.
 - Do not invent APIs that are not in source. Prefer `docs/api.md` and `lib/` over outdated README sections when they disagree.
 
-## Known documentation gap
+## File input
 
-The root `README.md` still documents `fileToJSON(csvFilePath[, delimiter], callback)`. That helper is **not** exported from the current TypeScript sources (`lib/index.ts` only exports `toJSON` and `fromJSON`). Treat `fileToJSON` as legacy/outdated docs unless/until it is reimplemented.
+Read files as UTF-8 and pass the contents to `toJSON`. See [the file example](examples/sample3.js) and [the public API](docs/api.md).
 
 ## Agent workflow
 

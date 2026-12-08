@@ -19,6 +19,8 @@ class CsvParseError extends Error {
 exports.CsvParseError = CsvParseError;
 function csvToJson(csv, delimiterOrOptions = ',', options = {}) {
     var _a, _b;
+    if ((csv === null || csv === void 0 ? void 0 : csv[0]) === '\uFEFF')
+        csv = csv.slice(1);
     if (!csv)
         throw new Error("Empty CSV");
     const parseOptions = typeof delimiterOrOptions === 'string' ? options : delimiterOrOptions;
@@ -45,9 +47,6 @@ function csvToJson(csv, delimiterOrOptions = ',', options = {}) {
     const data = [];
     for (let i = 1; i < parsed.length; i++) {
         const row = parsed[i];
-        // Lenient mode preserves its historical behavior of stopping at a blank row.
-        if (!strict && row.values.length === 1 && row.values[0] === '' && !row.quoted[0])
-            break;
         const values = strict || parseOptions.preserveValueSpaces
             ? row.values
             : row.values.map(value => value.trim());
@@ -60,7 +59,7 @@ function csvToJson(csv, delimiterOrOptions = ',', options = {}) {
  * respecting RFC-4180 quoting rules.
  *
  * - A `\n` (or `\r\n`) **inside** quotes is part of the cell value.
- * - A `\n` (or `\r\n`) **outside** quotes ends the current row.
+ * - A `\r\n`, `\n`, or `\r` **outside** quotes ends the current row.
  *
  * This replaces the old `csv.split('\n')` + `tokenize(row)` two-pass approach:
  * every character is visited exactly once, and no intermediate row-string array
@@ -78,9 +77,7 @@ function parseRows(csv, delimiter, strict) {
         const values = [];
         const quoted = [];
         while (i <= n) {
-            if (i === n || (csv[i] === '\n' && values.length === 0 && quoted.length === 0)) {
-                // Edge-case: newline before any cell on this row — shouldn't happen in
-                // well-formed CSV, but guard anyway by breaking to push an empty row.
+            if (i === n || (!strict && values.length === 0 && (csv[i] === '\n' || csv[i] === '\r'))) {
                 break;
             }
             if (csv[i] === '"') {
@@ -245,17 +242,24 @@ function assignPath(json, segments, value) {
     for (let i = 0; i < last; i++) {
         const key = segments[i];
         let next = current[key];
-        if (!next) {
+        if (next === undefined) {
             next = Object.create(null);
             current[key] = next;
         }
+        else if (typeof next !== 'object') {
+            throw new Error(`Conflicting CSV header paths at "${segments.slice(0, i + 1).join('.')}"`);
+        }
         current = next;
     }
-    current[segments[last]] = value;
+    const key = segments[last];
+    if (typeof current[key] === 'object') {
+        throw new Error(`Conflicting CSV header paths at "${segments.join('.')}"`);
+    }
+    current[key] = value;
 }
 function convertData(data, wasQuoted) {
-    if (wasQuoted) {
-        // Quoted cells stay strings (e.g. "404", "true").
+    if (wasQuoted || data.trim() === '') {
+        // Quoted cells and preserved whitespace stay strings.
         return data;
     }
     if (!isNaN(Number(data))) {
