@@ -82,6 +82,7 @@ function parseRows(csv, delimiter, strict) {
             }
             if (csv[i] === '"') {
                 // --- Quoted cell ---
+                const fieldStartLine = currentLine;
                 const fieldStartCol = i - lineStart;
                 i++; // skip opening quote
                 let start = i;
@@ -119,7 +120,7 @@ function parseRows(csv, delimiter, strict) {
                 }
                 if (!closed) {
                     if (strict) {
-                        throw new CsvParseError('Unclosed double quote in escaped field', currentLine, fieldStartCol);
+                        throw new CsvParseError('Unclosed double quote in escaped field', fieldStartLine, fieldStartCol);
                     }
                     out += csv.slice(start, i);
                 }
