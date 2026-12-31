@@ -684,6 +684,17 @@ describe("CSV Tools", function () {
     });
 
     describe("CsvParseError properties", function () {
+      it("should point to the opening quote of an unclosed multiline field", function () {
+        try {
+          csv.toJSON('id,note\r\n"one\r\ntwo","three\r\nx', { strict: true });
+          expect.fail("should have thrown");
+        } catch (e) {
+          expect(e).to.be.instanceOf(CsvParseError);
+          expect((e as CsvParseError).line).to.equal(3);
+          expect((e as CsvParseError).column).to.equal(5);
+        }
+      });
+
       it("should report the exact location of a record separator error", function () {
         try {
           csv.toJSON("a,b\r\n1,2\n3,4", { strict: true });
